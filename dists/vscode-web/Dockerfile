@@ -84,9 +84,9 @@ RUN UBUNTU_TAG="ubuntu$(echo ${UBUNTU_VERSION} | tr -d '.')" \
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
-    && NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_VERSION}" '$3 ~ ver {print $3; exit}') \
+    && NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_VERSION}" 'index($3, ver) > 0 {print $3; exit}') \
     && if [ -z "${NCCL_VER}" ]; then \
-        NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_MAJOR}" '$3 ~ ver {print $3; exit}'); \
+        NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_MAJOR}" 'index($3, ver) > 0 {print $3; exit}'); \
     fi \
     && CUDA_PACKAGES="\
     cuda-minimal-build-${CUDA_PKG_VERSION} \
