@@ -76,7 +76,7 @@ USER root
 
 RUN UBUNTU_TAG="ubuntu$(echo ${UBUNTU_VERSION} | tr -d '.')" \
     && ARCH="$(uname -m | sed 's/aarch64/sbsa/')" \
-    && wget -q "https://developer.download.nvidia.com/compute/cuda/repos/{UBUNTU_TAG}/${ARCH}/cuda-keyring_1.1-1_all.deb" \
+    && wget -q "https://developer.download.nvidia.com/compute/cuda/repos/${UBUNTU_TAG}/${ARCH}/cuda-keyring_1.1-1_all.deb" \
        -O /tmp/cuda-keyring.deb \
     && dpkg -i /tmp/cuda-keyring.deb \
     && rm /tmp/cuda-keyring.deb
