@@ -26,17 +26,22 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     vim nano tmux bash bash-completion gnupg gpg locales lsb-release tzdata \
     tini telnet traceroute net-tools iputils-ping procps dnsutils lsof strace \
     binutils tree jq less rsync sed xxd zip unzip tar gzip bzip2 xz-utils p7zip-full \
-    make cmake pkg-config fuse python3-dev docker-cli gettext nginx s3fs \
+    make cmake pkg-config fuse docker-cli gettext nginx s3fs \
     termtris ttyd ripgrep file acl psmisc socat apt-utils apt-transport-https \
     iproute2 iptables nftables nmap tcpdump whois netcat-openbsd mtr-tiny \
     unrar perl inotify-tools mold clang llvm lld htop nvtop numactl linux-tools-common linux-tools-generic graphviz  \
     libgraphviz-dev libhdf5-dev libsndfile1 libsox-dev sox libopenmpi-dev openmpi-bin \
     libgl1 libglib2.0-0 libgomp1 libquadmath0 libstdc++6 libgcc-s1 libopenblas0 liblapack3 libjpeg-turbo8 libpng16-16 \
     ffmpeg libsm6 libxext6 libxrender1 libfontconfig1 libfreetype6 libffi8 libssl3 \
-    autotools-dev gdb libc6-dbg gfortran libboost-all-dev libeigen3-dev \
-    libicu-dev libbz2-dev zlib1g-dev pciutils libffi-dev libssl-dev \
-    build-essential gcc g++ make cmake ninja-build pkg-config python3-dev \
-    libncurses-dev libreadline-dev libsqlite3-dev liblzma-dev ccache patchelf quilt trash-cli
+    autotools-dev gdb libc6-dbg gfortran libboost-all-dev libeigen3-dev autoconf automake libtool \
+    libicu-dev zlib1g-dev pciutils libffi-dev libssl-dev \
+    build-essential gcc g++ make cmake ninja-build pkg-config \
+    ccache patchelf quilt trash-cli \
+    libopenblas-dev liblapack-dev libnuma-dev libuv1-dev \
+    protobuf-compiler libprotobuf-dev pybind11-dev swig \
+    libjpeg-dev libpng-dev autoconf automake libtool \
+    libjemalloc-dev \
+    && locale-gen en_US.UTF-8
 
 ENV TZ=Asia/Kolkata
 RUN ln -fs /usr/share/zoneinfo/${TZ} /etc/localtime && \
@@ -61,6 +66,7 @@ CMD [ "/bin/bash" ]
 # =============================================================================================================
 FROM base AS cuda-builder
 
+ARG UBUNTU_VERSION
 ARG CUDA_MAJOR
 ARG CUDA_MINOR
 ARG CUDA_VERSION=${CUDA_MAJOR}.${CUDA_MINOR}
@@ -68,14 +74,21 @@ ARG CUDA_PKG_VERSION=${CUDA_MAJOR}-${CUDA_MINOR}
 
 USER root
 
-RUN wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb \
-    -O /tmp/cuda-keyring.deb \
+RUN UBUNTU_TAG="ubuntu$(echo ${UBUNTU_VERSION} | tr -d '.')" \
+    && ARCH="$(uname -m | sed 's/aarch64/sbsa/')" \
+    && wget -q "https://developer.download.nvidia.com/compute/cuda/repos/{UBUNTU_TAG}/${ARCH}/cuda-keyring_1.1-1_all.deb" \
+       -O /tmp/cuda-keyring.deb \
     && dpkg -i /tmp/cuda-keyring.deb \
     && rm /tmp/cuda-keyring.deb
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    CUDA_PACKAGES="\
+    apt-get update \
+    && NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_VERSION}" '$3 ~ ver {print $3; exit}') \
+    && if [ -z "${NCCL_VER}" ]; then \
+        NCCL_VER=$(apt-cache madison libnccl-dev | awk -v ver="+cuda${CUDA_MAJOR}" '$3 ~ ver {print $3; exit}'); \
+    fi \
+    && CUDA_PACKAGES="\
     cuda-minimal-build-${CUDA_PKG_VERSION} \
     cuda-cudart-dev-${CUDA_PKG_VERSION} \
     cuda-nvrtc-dev-${CUDA_PKG_VERSION} \
@@ -83,8 +96,22 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libcublas-dev-${CUDA_PKG_VERSION} \
     libcusparse-dev-${CUDA_PKG_VERSION} \
     libcurand-dev-${CUDA_PKG_VERSION} \
-    libcusolver-dev-${CUDA_PKG_VERSION}" \
-    && apt-get update \
+    libcusolver-dev-${CUDA_PKG_VERSION} \
+    libcufft-dev-${CUDA_PKG_VERSION} \
+    libnccl2=${NCCL_VER} \
+    libnccl-dev=${NCCL_VER}" \
+    && if [ "${CUDA_MAJOR}" -ge 12 ]; then \
+        CUDA_PACKAGES="${CUDA_PACKAGES} \
+            cuda-cupti-dev-${CUDA_PKG_VERSION} \
+            libcudnn9-dev-cuda-${CUDA_MAJOR} \
+            libnvjitlink-dev-${CUDA_PKG_VERSION}"; \
+    else \
+        CUDNN_VER=$(apt-cache madison libcudnn8-dev | awk -v ver="+cuda${CUDA_VERSION}" '$3 ~ ver {print $3; exit}'); \
+        CUDA_PACKAGES="${CUDA_PACKAGES} \
+            cuda-command-line-tools-${CUDA_PKG_VERSION} \
+            libcudnn8=${CUDNN_VER} \
+            libcudnn8-dev=${CUDNN_VER}"; \
+    fi \
     && apt-get install -y --no-install-recommends ${CUDA_PACKAGES} \
     && apt-mark hold ${CUDA_PACKAGES}
 
@@ -222,6 +249,8 @@ ARG CUDA_MINOR
 ARG CUDA_VERSION=${CUDA_MAJOR}.${CUDA_MINOR}
 
 COPY --from=cuda-builder --chown=jovyan:shared /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_VERSION}
+COPY --from=cuda-builder --chown=jovyan:shared /usr/include/*cudnn*.h /usr/include/*nccl*.h /usr/include/
+COPY --from=cuda-builder --chown=jovyan:shared /usr/lib/*-linux-gnu/libcudnn* /usr/lib/*-linux-gnu/libnccl* /usr/lib/x86_64-linux-gnu/
 
 RUN ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda && \
     ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_MAJOR}
@@ -230,10 +259,12 @@ ENV CUDA_HOME=/usr/local/cuda
 ENV PATH=${CUDA_HOME}/bin:${PATH}
 ENV CUDAToolkit_ROOT=/usr/local/cuda
 
-ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${CUDA_HOME}/targets/x86_64-linux/lib/stubs
-ENV LIBRARY_PATH=${CUDA_HOME}/targets/x86_64-linux/lib/stubs:${LIBRARY_PATH}
+ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${CUDA_HOME}/targets/x86_64-linux/lib/stubs${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+ENV LIBRARY_PATH=${CUDA_HOME}/targets/x86_64-linux/lib/stubs${LIBRARY_PATH:+:${LIBRARY_PATH}}
 
 RUN nvcc --version && \
+    EXTRA_LIBS="" && \
+    if [ "${CUDA_MAJOR}" -ge 12 ]; then EXTRA_LIBS="-lnvJitLink"; fi && \
     printf "%s\n" \
     "#include <cuda.h>" \
     "#include <cuda_runtime.h>" \
@@ -241,12 +272,15 @@ RUN nvcc --version && \
     "#include <cusolverDn.h>" \
     "#include <cusparse.h>" \
     "#include <curand.h>" \
+    "#include <cufft.h>" \
     "#include <nvrtc.h>" \
+    "#include <cudnn.h>" \
+    "#include <nccl.h>" \
     "int main() { return 0; }" \
     > /tmp/test_compilation.cu \
-    && nvcc -x cu /tmp/test_compilation.cu -c -o /tmp/test_compilation.o \
-    -lcublas -lcusolver -lcusparse -lcurand -lnvrtc \
-    && rm /tmp/test_compilation.cu /tmp/test_compilation.o
+    && nvcc -x cu /tmp/test_compilation.cu -o /tmp/test_compilation \
+    -lcublas -lcusolver -lcusparse -lcurand -lcufft -lnvrtc -lcudnn -lnccl ${EXTRA_LIBS} \
+    && rm -f /tmp/test_compilation.cu /tmp/test_compilation
 
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
@@ -254,7 +288,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
 LABEL ai.platform.cuda.enabled="true" \
     ai.platform.cuda.version="${CUDA_VERSION}" \
     ai.platform.cuda.mode="compile-only" \
-    ai.platform.cuda.components="nvcc,headers,nvrtc,nvml"
+    ai.platform.cuda.components="nvcc,headers,nvrtc,nvml,cudnn,nccl,cufft,cupti"
 
 # =============================================================================================================
 FROM base-python-codeserver-jupyter-${BUILD_TYPE} AS final
