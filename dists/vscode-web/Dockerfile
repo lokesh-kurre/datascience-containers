@@ -250,10 +250,11 @@ ARG CUDA_VERSION=${CUDA_MAJOR}.${CUDA_MINOR}
 
 COPY --from=cuda-builder --chown=jovyan:shared /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_VERSION}
 COPY --from=cuda-builder --chown=jovyan:shared /usr/include/*cudnn*.h /usr/include/*nccl*.h /usr/include/
-COPY --from=cuda-builder --chown=jovyan:shared /usr/lib/*-linux-gnu/libcudnn* /usr/lib/*-linux-gnu/libnccl* /usr/lib/x86_64-linux-gnu/
+COPY --from=cuda-builder --chown=jovyan:shared /usr/lib/x86_64-linux-gnu/libcudnn* /usr/lib/x86_64-linux-gnu/libnccl* /usr/lib/x86_64-linux-gnu/
 
 RUN ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda && \
-    ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_MAJOR}
+    ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_MAJOR} && \
+    ldconfig
 
 ENV CUDA_HOME=/usr/local/cuda
 ENV PATH=${CUDA_HOME}/bin:${PATH}
