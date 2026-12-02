@@ -75,26 +75,32 @@ cat > "${VSCODE_DATA_DIR}/Machine/settings.json" << 'EOF'
 
     "gitlens.telemetry.enabled": false,
     "marimo.telemetry": false,
-    "gitlens.ai.enabled": false
+    "gitlens.ai.enabled": false, 
+
+    "window.menuBarVisibility": "classic",
+    "python.terminal.activateEnvironment": true,
+    "python.terminal.activateEnvInCurrentTerminal": true,
+    "python.terminal.useEnvFile": true,
+    "extensions.autoCheckUpdates": false,
+    "extensions.autoUpdate": "off",
+    "update.mode": "none",
+    "update.showReleaseNotes": false,
+    "telemetry.telemetryLevel": "off",
+    "jsonFlow.enable": false
 }
 EOF
 
 cat > "${VSCODE_DATA_DIR}/User/settings.json" << 'EOF'
 {
     "window.menuBarVisibility": "classic",
-
     "python.terminal.activateEnvironment": true,
     "python.terminal.activateEnvInCurrentTerminal": true,
     "python.terminal.useEnvFile": true,
-
     "extensions.autoCheckUpdates": false,
     "extensions.autoUpdate": "off",
-
     "update.mode": "none",
     "update.showReleaseNotes": false,
-
     "telemetry.telemetryLevel": "off",
-
     "jsonFlow.enable": false
 }
 EOF
