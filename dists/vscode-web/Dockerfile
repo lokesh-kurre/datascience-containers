@@ -33,13 +33,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libgraphviz-dev libhdf5-dev libsndfile1 libsox-dev sox libopenmpi-dev openmpi-bin \
     libgl1 libglib2.0-0 libgomp1 libquadmath0 libstdc++6 libgcc-s1 libopenblas0 liblapack3 libjpeg-turbo8 libpng16-16 \
     ffmpeg libsm6 libxext6 libxrender1 libfontconfig1 libfreetype6 libffi8 libssl3 \
-    autotools-dev gdb libc6-dbg gfortran libboost-all-dev libeigen3-dev autoconf automake libtool \
+    autotools-dev gdb libc6-dbg gfortran libboost-all-dev libeigen3-dev \
     libicu-dev zlib1g-dev pciutils libffi-dev libssl-dev \
-    build-essential gcc g++ make cmake ninja-build pkg-config \
+    build-essential gcc g++ ninja-build \
     ccache patchelf quilt trash-cli \
     libopenblas-dev liblapack-dev libnuma-dev libuv1-dev \
     protobuf-compiler libprotobuf-dev pybind11-dev swig \
-    libjpeg-dev libpng-dev autoconf automake libtool \
+    libjpeg-dev libpng-dev \
     libjemalloc-dev \
     && locale-gen en_US.UTF-8
 
@@ -109,7 +109,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     else \
         CUDA_PACKAGES="${CUDA_PACKAGES} \
             cuda-command-line-tools-${CUDA_PKG_VERSION} \
-            libcudnn9-dev-cuda-11; \
+            libcudnn9-dev-cuda-11 \
             libcudnn9-headers-cuda-11"; \
     fi \
     && apt-get install -y --no-install-recommends ${CUDA_PACKAGES} \
@@ -252,6 +252,7 @@ ARG CUDA_VERSION=${CUDA_MAJOR}.${CUDA_MINOR}
 
 COPY --from=cuda-builder --chown=jovyan:shared /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda-${CUDA_VERSION}
 COPY --from=cuda-builder --chown=jovyan:shared /usr/include/*cudnn*.h /usr/include/*nccl*.h /usr/include/
+COPY --from=cuda-builder --chown=jovyan:shared /usr/include/x86_64-linux-gnu/cudnn*.h /usr/include/x86_64-linux-gnu/
 COPY --from=cuda-builder --chown=jovyan:shared /usr/lib/x86_64-linux-gnu/libcudnn* /usr/lib/x86_64-linux-gnu/libnccl* /usr/lib/x86_64-linux-gnu/
 
 RUN ln -sfn /usr/local/cuda-${CUDA_VERSION} /usr/local/cuda && \
