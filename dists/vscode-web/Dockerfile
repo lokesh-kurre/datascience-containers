@@ -104,16 +104,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         CUDA_PACKAGES="${CUDA_PACKAGES} \
             cuda-cupti-dev-${CUDA_PKG_VERSION} \
             libcudnn9-dev-cuda-${CUDA_MAJOR} \
+            libcudnn9-headers-cuda-${CUDA_MAJOR} \
             libnvjitlink-dev-${CUDA_PKG_VERSION}"; \
     else \
-        CUDNN_VER=$(apt-cache madison libcudnn8-dev | awk -v ver="+cuda${CUDA_VERSION}" '$3 ~ ver {print $3; exit}'); \
         CUDA_PACKAGES="${CUDA_PACKAGES} \
             cuda-command-line-tools-${CUDA_PKG_VERSION} \
-            libcudnn8=${CUDNN_VER} \
-            libcudnn8-dev=${CUDNN_VER}"; \
+            libcudnn9-dev-cuda-11; \
+            libcudnn9-headers-cuda-11"; \
     fi \
     && apt-get install -y --no-install-recommends ${CUDA_PACKAGES} \
-    && apt-mark hold ${CUDA_PACKAGES}
+    && apt-mark hold $(echo "${CUDA_PACKAGES}" | sed 's/=[^ ]*//g')
 
 # =============================================================================================================
 FROM base AS base-python
