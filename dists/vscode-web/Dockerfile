@@ -209,7 +209,9 @@ RUN --mount=type=cache,target=/tmp/uv-cache-jovyan,uid=1000,gid=1000  \
     && VIRTUAL_ENV=/opt/venv uv run jupyter contrib nbextension install --sys-prefix \
     && xargs -a /opt/notebook-data/extensions.list -I {} sh -c 'VIRTUAL_ENV=/opt/venv uv run jupyter nbextension enable {} --sys-prefix || true' \
     && xargs -a /opt/notebook-data/python-executables.list -I {} sh -c 'sudo update-alternatives --install /usr/local/bin/{} {} /opt/venv/bin/{} 1 || true' \
-    && printf '%s\n' ${DEPS} >> /opt/venv/pinned
+    && CLAUDE_BIN=$(ls -1 /opt/vscode-data/extensions/anthropic.claude-code-*-linux-x64/resources/native-binary/claude 2>/dev/null | sort -V | tail -n 1) \
+    && [ -n "$CLAUDE_BIN" ] && sudo update-alternatives --install /usr/local/bin/claude claude "$CLAUDE_BIN" 1 || true \
+    && { [ -z "${DEPS}" ] || printf '%s\n' ${DEPS} >> /opt/venv/pinned; }
 
 # =============================================================================================================
 FROM base-python-codeserver-jupyter AS base-python-codeserver-jupyter-cpu
