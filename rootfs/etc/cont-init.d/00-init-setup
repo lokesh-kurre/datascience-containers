@@ -117,8 +117,10 @@ HISTCONTROL=ignoreboth:erasedups
 HISTSIZE=5000
 HISTFILESIZE=10000
 
-bind '"\C-l": clear-screen'
-bind '"\er": clear-screen'
+if [[ $- == *i* ]]; then
+    bind '"\C-l": clear-screen'
+    bind '"\er": clear-screen'
+fi
 
 shopt -s histappend
 shopt -s checkwinsize
